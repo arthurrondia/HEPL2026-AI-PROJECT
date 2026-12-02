@@ -8,7 +8,7 @@ f0 = 18000
 f1 = 22000
 frequency_step = 200
 step_duration = 0.01
-number_of_sweeps = 5
+number_of_sweeps = 30
 
 frequencies = np.arange(f0, f1 + frequency_step, frequency_step)
 samples_per_step = int(step_duration * fs)
