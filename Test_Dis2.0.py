@@ -26,6 +26,11 @@ recording = sd.playrec(signal, samplerate=fs, channels=1, dtype="float32")
 sd.wait()
 received = recording[:, 0]
 
+# Gain numérique appliqué à l'enregistrement (40 dB = amplitude multipliée par 100)
+gain_db = 40
+gain = 10 ** (gain_db / 20)
+received = received * gain
+
 # Corrélation avec le chirp envoyé, puis recherche des pics
 correlation = correlate(received, one_chirp, mode="valid", method="fft")
 envelope = np.abs(correlation)
