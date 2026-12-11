@@ -61,7 +61,7 @@ for idx_direct in direct_peaks:
 
     if len(echo_peaks) > 0:
         # Premier écho significatif après la zone aveugle
-        idx_echo = search_start + echo_peaks[0]
+        idx_echo = search_start + echo_peaks[1]
         delta_t = (idx_echo - idx_direct) / fs
         dist_cm = (c * delta_t / 2.0) * 100.0
         distances.append(dist_cm)
@@ -73,7 +73,7 @@ else:
     print("\nAucun écho détecté : vérifiez le volume ou réduisez le seuil de prominence.")
 
 # 6. Affichage d'une trame centrée sur le 2e pic direct détecté
-if len(direct_peaks) >= 2:
+""" if len(direct_peaks) >= 2:
     p0 = direct_peaks[1]
     win_start = max(0, p0 - int(0.002 * fs))
     win_end = min(len(envelope), p0 + max_range)
@@ -85,7 +85,8 @@ if len(direct_peaks) >= 2:
     plt.title("Zoom sur l'écho après le pic direct (Filtre 16 - 22 kHz)")
     plt.xlabel("Temps après le pic direct (ms)")
     plt.ylabel("Amplitude")
+    plt.yscale('log')
     plt.legend()
     plt.grid(True)
     plt.tight_layout()
-    plt.show()
+    plt.show() """

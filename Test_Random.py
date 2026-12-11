@@ -6,8 +6,8 @@ from pathlib import Path
 
 # Paramètres
 fs = 48000
-carrier_frequency = 19000
-pattern_duration = 0.5
+carrier_frequency = 18000
+pattern_duration = 0.005
 chip_duration = 0.001  # Durée d'un élément pseudo-aléatoire : 1 ms
 silence_duration = 0.2
 
