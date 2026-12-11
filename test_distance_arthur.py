@@ -29,6 +29,12 @@ frame_len = len(frame)
 x_signal = np.tile(frame, number_of_sweeps).astype(np.float32)
 sos = butter(6, [16000, 22000], btype='bandpass', fs=fs, output='sos') #bandpass filter def
 distances = []
+
+# Dynamic interface: one figure, redrawn every iteration
+plt.ion()
+fig, ax = plt.subplots(figsize=(12, 5))
+plt.show(block=False)
+
 try:
     while True: # Looping to do dynamic distance finding, endless by design
 
@@ -52,6 +58,10 @@ try:
             prominence=np.max(envelope) * 0.3
         )
 
+        # Zoom center: strongest direct peak; echo markers tracked for it only
+        p0 = direct_peaks[np.argmax(envelope[direct_peaks])] if len(direct_peaks) else None
+        echo_indices = []
+
         for idx_direct in direct_peaks:
             search_start = idx_direct + blind_zone
             search_end = min(idx_direct + max_range, len(envelope))
@@ -62,12 +72,14 @@ try:
             segment = envelope[search_start:search_end]
             echo_peaks, _ = find_peaks(segment, prominence=envelope[idx_direct] * 0.05)
 
-            match len(echo_peaks)
+            match len(echo_peaks):
                 case 1:
                     idx_echo1 = search_start + echo_peaks[0]
                     delta_t1 = (idx_echo1 - idx_direct) / fs
                     dist_cm1 = (c * delta_t1 / 2.0) * 100.0
                     distances.append(dist_cm1)
+                    if idx_direct == p0:
+                        echo_indices.append(idx_echo1)
                     print(f"Direct Peak @ {idx_direct/fs*1000:.1f} ms -> Echo 1 @ {idx_echo1/fs*1000:.1f} ms | Distance 1 : {dist_cm1:.2f} cm | Echo 2 not found/not significative enough")
                 case 2:
                     # Two first echos in the blind zone
@@ -78,6 +90,9 @@ try:
                     dist_cm1 = (c * delta_t1 / 2.0) * 100.0
                     dist_cm2 = (c * delta_t2 / 2.0) * 100.0
                     distances.append(dist_cm1)
+                    if idx_direct == p0:
+                        echo_indices.append(idx_echo1)
+                        echo_indices.append(idx_echo2)
                     print(f"Direct Peak @ {idx_direct/fs*1000:.1f} ms -> Echo 1 @ {idx_echo1/fs*1000:.1f} ms | Distance 1 : {dist_cm1:.2f} cm | Echo 2 @ {idx_echo2/fs*1000:.1f} ms | Distance 2 : {dist_cm2:.2f} cm")
                 case 0:
                     print(f"No echos found")
@@ -90,31 +105,36 @@ try:
                     dist_cm1 = (c * delta_t1 / 2.0) * 100.0
                     dist_cm2 = (c * delta_t2 / 2.0) * 100.0
                     distances.append(dist_cm1)
+                    if idx_direct == p0:
+                        echo_indices.append(idx_echo1)
+                        echo_indices.append(idx_echo2)
                     print(f"Direct Peak @ {idx_direct/fs*1000:.1f} ms -> Echo 1 @ {idx_echo1/fs*1000:.1f} ms | Distance 1 : {dist_cm1:.2f} cm | Echo 2 @ {idx_echo2/fs*1000:.1f} ms | Distance 2 : {dist_cm2:.2f} cm")
+        # --- Dynamic interface update ---
+        if p0 is not None:
+            best = np.median(distances) if distances else None
+            win_start = max(0, p0 - int(0.002 * fs))
+            win_end = min(len(envelope), p0 + max_range)
+            t_ms = (np.arange(win_start, win_end) - p0) / fs * 1000
+
+            ax.clear()
+            ax.plot(t_ms, envelope[win_start:win_end], color='0.4', lw=0.8)
+            ax.axvline(0, color='r', linestyle='--', label='Direct')
+            ax.axvspan(0, blind_zone / fs * 1000, color='0.85', alpha=0.6, label='Blind zone')
+            for idx_echo in echo_indices:
+                ax.axvline((idx_echo - p0) / fs * 1000, color='b', lw=1.2)
+            ax.set_xlabel('ms after direct peak')
+            ax.set_ylabel('Envelope')
+            ax.set_title(f'Best distance: {best:.1f} cm (n={len(distances)})' if best is not None else 'No echo yet')
+            ax.legend(loc='upper right', fontsize='small')
+            ax.grid(True)
+            plt.pause(0.001)
+
 except KeyboardInterrupt:
     print(f"Stopping...")
-    pass
+    plt.close(fig)
 
 if distances:
     print(f"\nMedian : {np.median(distances):.2f} cm")
 else:
     print("\nNo echo detected.")
 
-# 6. Affichage d'une trame centrée sur le 2e pic direct détecté
-""" if len(direct_peaks) >= 2:
-    p0 = direct_peaks[1]
-    win_start = max(0, p0 - int(0.002 * fs))
-    win_end = min(len(envelope), p0 + max_range)
-    t_ms = (np.arange(win_start, win_end) - p0) / fs * 1000
-
-    plt.figure(figsize=(10, 4))
-    plt.plot(t_ms, envelope[win_start:win_end], label="Enveloppe Hilbert")
-    plt.axvline(0, color='r', linestyle='--', label="Son direct (t = 0 ms)")
-    plt.title("Zoom sur l'écho après le pic direct (Filtre 16 - 22 kHz)")
-    plt.xlabel("Temps après le pic direct (ms)")
-    plt.ylabel("Amplitude")
-    plt.yscale('log')
-    plt.legend()
-    plt.grid(True)
-    plt.tight_layout()
-    plt.show() """
