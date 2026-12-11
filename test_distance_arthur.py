@@ -92,7 +92,7 @@ try:
                     distances.append(dist_cm1)
                     print(f"Direct Peak @ {idx_direct/fs*1000:.1f} ms -> Echo 1 @ {idx_echo1/fs*1000:.1f} ms | Distance 1 : {dist_cm1:.2f} cm | Echo 2 @ {idx_echo2/fs*1000:.1f} ms | Distance 2 : {dist_cm2:.2f} cm")
 except KeyboardInterrupt:
-    printf(f"Stopping...")
+    print(f"Stopping...")
     pass
 
 if distances:
