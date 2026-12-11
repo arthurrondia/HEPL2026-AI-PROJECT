@@ -3,16 +3,16 @@ import sounddevice as sd
 import matplotlib.pyplot as plt
 from scipy.signal import chirp, butter, sosfilt, correlate, hilbert, find_peaks
 
-# Paramètres
-fs = 48000
-c = 343.0
-f0 = 16500              # Début du chirp dans la bande 16k - 22k
-f1 = 21500              # Fin du chirp dans la bande 16k - 22k
+# Parameters
+fs = 48000              # sampling frequency
+c = 343.0               # speed of sound at 20C with average humidity
+f0 = 16500              # Chirp start freq
+f1 = 21500              # Chirp end freq
 chirp_duration = 0.008  # 8 ms
 silence_duration = 0.04 # 40 ms
 number_of_sweeps = 10
 
-# 1. Création d'une trame : [Chirp] + [Silence]
+# 1. Frame creation: chirp plus silence
 t_chirp = np.arange(int(chirp_duration * fs)) / fs
 one_chirp = chirp(t_chirp, f0=f0, f1=f1, t1=chirp_duration, method='linear')
 one_chirp *= np.hanning(len(one_chirp))
@@ -23,32 +23,32 @@ frame_len = len(frame)
 
 x_signal = np.tile(frame, number_of_sweeps).astype(np.float32)
 
-for i in range(1000):
+for i in range(1000): # Looping to do dynamic distance finding
 
-    # 2. Émission et enregistrement
-    print("Mesure en cours...")
+    # 2. Emission and recording
+    print("MEASUREMENT")
     myrecording = sd.playrec(x_signal, samplerate=fs, channels=1, dtype='float32')
     sd.wait()
 
     raw_rx = myrecording[:, 0]
 
-    # 3. Filtre passe-bande strict entre 16 kHz et 22 kHz
+    # 3. Strict bandpass filtering for the band of interest
     sos = butter(6, [16000, 22000], btype='bandpass', fs=fs, output='sos')
     filtered_rx = sosfilt(sos, raw_rx)
 
-    # 4. Corrélation croisée + Enveloppe lisse de Hilbert
+    # 4. Cross-correlation + smooth Hilbert envelope
     correlation = correlate(filtered_rx, one_chirp, mode='valid')
     envelope = np.abs(hilbert(correlation))
 
-    # 5. Détection automatique des pics directs (affranchie de la latence audio)
+    # 5. Relative peak finding
     direct_peaks, _ = find_peaks(
         envelope,
         distance=int(frame_len * 0.8),
         prominence=np.max(envelope) * 0.3
     )
 
-    blind_zone = int(0.0012 * fs)   # 1.2 ms (~20 cm distance minimale)
-    max_range = int(0.015 * fs)     # 15 ms (~2.5 m distance maximale)
+    blind_zone = int(0.0012 * fs)   # 1.2 ms (~20 cm min distance)
+    max_range = int(0.0295 * fs)     # 29,5 ms (5 m max distance)
     distances = []
 
     for idx_direct in direct_peaks:
@@ -62,7 +62,7 @@ for i in range(1000):
         echo_peaks, _ = find_peaks(segment, prominence=envelope[idx_direct] * 0.05)
 
         if len(echo_peaks) > 0:
-            # Premier écho significatif après la zone aveugle
+            # Two first echos in the blind zone
             idx_echo1 = search_start + echo_peaks[0]
             idx_echo2 = search_start + echo_peaks[1]
             delta_t1 = (idx_echo1 - idx_direct) / fs
@@ -70,12 +70,12 @@ for i in range(1000):
             dist_cm1 = (c * delta_t1 / 2.0) * 100.0
             dist_cm2 = (c * delta_t2 / 2.0) * 100.0
             distances.append(dist_cm1)
-            print(f"Pic direct @ {idx_direct/fs*1000:.1f} ms -> Écho 1 @ {idx_echo1/fs*1000:.1f} ms | Distance 1 : {dist_cm1:.2f} cm | Écho 2 @ {idx_echo2/fs*1000:.1f} ms | Distance 2 : {dist_cm2:.2f} cm")
+            print(f"Direct Peak @ {idx_direct/fs*1000:.1f} ms -> Echo 1 @ {idx_echo1/fs*1000:.1f} ms | Distance 1 : {dist_cm1:.2f} cm | Echo 2 @ {idx_echo2/fs*1000:.1f} ms | Distance 2 : {dist_cm2:.2f} cm")
 
 if distances:
-    print(f"\nDistance médiane : {np.median(distances):.2f} cm")
+    print(f"\nMedian : {np.median(distances):.2f} cm")
 else:
-    print("\nAucun écho détecté : vérifiez le volume ou réduisez le seuil de prominence.")
+    print("\nNo echo detected.")
 
 # 6. Affichage d'une trame centrée sur le 2e pic direct détecté
 """ if len(direct_peaks) >= 2:
