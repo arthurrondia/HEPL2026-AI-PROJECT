@@ -1,0 +1,38 @@
+Projet 5 : Sonar acoustique : distance et gestes
+Contexte
+Chauves-souris, dauphins, sous-marins ou capteurs de recul de voiture : beaucoup de systèmes
+mesurent des distances en émettant un son et en écoutant ce qui revient. Certains appareils
+récents reconnaissent même des gestes de la main de cette façon.
+
+Objectif
+Concevoir un système qui utilise le haut-parleur et le micro d’un même appareil pour mesurer
+la distance d’un obstacle, puis suivre son mouvement. Dans le niveau ambitieux, il
+reconnaît des gestes simples de la main effectués dans l’axe de l’appareil.
+
+Données et matériel
+  • Un ordinateur ou un téléphone avec haut-parleur et micro, un mètre ruban, un
+    environnement que vous maîtrisez (obstacle fixe, main, objet mobile).
+  • Vous produisez toutes les données, y compris les mesures d’étalonnage.
+  • Le comportement de votre matériel (limites en fréquence, traitements automatiques du son)
+    fait partie du problème à étudier et à décrire.
+
+Production finale attendue
+  • Un programme qui émet un signal de votre conception, enregistre le retour et affiche la
+    distance de l’obstacle, en direct ou presque.
+  • Une courbe d’étalonnage : distance mesurée en fonction de la distance réelle.
+  • Une démonstration en direct (mesure de distance, puis suivi d’un mouvement).
+  • Les résultats de chaque résolution et leur comparaison dans le rapport.
+
+Critères de performance à évaluer
+  • Précision et résolution de la mesure de distance, en centimètres.
+  • Portée maximale.
+  • Comportement en présence de plusieurs obstacles et de bruit.
+  • Précision de la vitesse estimée pour un objet en mouvement.
+  • Taux de bonne reconnaissance des gestes (si traités).
+
+Niveaux d’ambition
+  • Socle (obligatoire) : mesure de la distance d’un obstacle fixe, avec étalonnage.
+  • Extension : suivi d’un objet en mouvement (distance en fonction du temps) et estimation
+    de sa vitesse.
+  • Ambitieux : reconnaissance d’au moins trois gestes distincts de la main effectués dans
+    l’axe de l’appareil (par exemple approche, éloignement, aller-retour).
