@@ -9,10 +9,11 @@ Acoustic sonar project (course project; French brief in `Supports/Projet_TNS_txt
 ## How to run
 - `python3 test_distance_arthur.py` — hardware-dependent: plays audio through the speaker and records via the mic. Do not run it without audio hardware attached.
 - The script is not configurable via CLI. It loops `while True` (infinite, endless by design) — stop with Ctrl-C. Each iteration plays/records a 30-sweep frame (~1.16 s of audio) and processes it. Edit `number_of_sweeps` in the file to change per-iteration length.
+- A matplotlib window opens at startup (one figure, redrawn every iteration) and closes on Ctrl-C. It needs a display and a windowing backend (TkAgg/Qt/GTK); on a headless machine the figure does nothing visible.
 - After Ctrl-C, the script prints the median of the accumulated echo-1 distances (distances are accumulated across iterations, not reset per iteration).
 - There is no test suite, lint, typecheck, or build step. Do not invent commands.
 
-Dependencies: numpy, scipy, sounddevice, matplotlib. There is no `requirements.txt` or venv. In the default `python3` (`/usr/local/bin/python3`, Python 3.13) numpy and matplotlib are present, but scipy and sounddevice are NOT installed — install them before running.
+Requires Python ≥ 3.10 (`match` statement). Dependencies: numpy, scipy, sounddevice, matplotlib. There is no `requirements.txt` or venv. In the default `python3` (`/usr/local/bin/python3`, Python 3.13) numpy and matplotlib are present, but scipy and sounddevice are NOT installed — install them before running.
 
 ## Pipeline (test_distance_arthur.py)
 - Frame: linear chirp 16.5→21.5 kHz (8 ms, Hann window) + 30.5 ms silence = 38.5 ms, tiled `number_of_sweeps` (=30) times (~1.16 s per iteration).
@@ -20,16 +21,15 @@ Dependencies: numpy, scipy, sounddevice, matplotlib. There is no `requirements.t
 - Bandpass filter 16–22 kHz (butter 6th order, `sosfilt`).
 - Cross-correlate with the chirp → Hilbert envelope → relative peak finding (distance `0.8 * frame_len`, prominence 30% of max) → "direct" peaks.
 - Per direct peak, search echo peaks in the range from the blind zone (1.2 ms, ~20 cm min) to max range (29.5 ms, ~5 m). `match` on echo count: 1 → report distance 1; 2 → report distances 1 and 2; 0 → "No echos found"; 3+ → report the first two echoes. `distance_cm = c * delta_t / 2.0 * 100`, `c = 343.0` m/s.
+- Dynamic interface (per iteration): zoom window around the strongest direct peak — envelope trace, red dashed line at the direct peak, grey shaded blind zone (0 → 1.2 ms), blue lines at the echo peaks of the zoom-center peak, title showing the best distance (`np.median` of accumulated echo-1 distances) and sample count.
 - Output per iteration: "Direct Peak @ ... | Echo 1 @ ... | Distance 1 : X cm | Echo 2 @ ... | Distance 2 : Y cm" (or a single-distance variant). After Ctrl-C, a median over the accumulated echo-1 distances is printed.
 
 ## Gotchas
-- **Known bug — `printf` still undefined in the `except KeyboardInterrupt` block** (around line 95): Ctrl-C raises `NameError: printf`, the median block never runs, and the user sees a traceback instead of "Stopping..." + median. Fix: `printf(f"Stopping...")` → `print("Stopping...")`.
 - `distances` only ever appends echo-1 distances (`dist_cm1`); echo-2 distances are printed but never appended, so the final median reflects echo-1 only. That is the current behavior, not a bug per se — flag it if you want the median to reflect both echoes.
 - Comment "# Two first echos in the blind zone" is misleading: the search window is the range *after* the blind zone, not the blind zone itself.
-- The final matplotlib zoom block is commented out (French comment, "Affichage d'une trame centrée sur le 2e pic direct détecté") — dead code; the `plt` import is unused.
 - `sonar_pattern.npy` exists in the repo root but is not referenced by the focus file.
 - File comments mix French and English; the project brief is in French.
 - The script has not been verified end-to-end in this environment (no audio hardware, scipy/sounddevice missing) — treat it as unverified.
 
-## No existing instruction sources
-No `AGENTS.md`/`CLAUDE.md`/`.cursor/rules`/`opencode.json` were present; this file is the only instruction source.
+## Instruction sources
+This file is the only instruction source in the repo — no `CLAUDE.md`/`.cursor/rules`/`opencode.json`.
