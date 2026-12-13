@@ -3,17 +3,21 @@
 ## What this is
 Acoustic sonar project (course project; French brief in `Supports/Projet_TNS_txt.txt`): emit a sound signal from a speaker, listen for the echo with the mic, and compute obstacle distance — then track motion, and (ambitiously) recognize hand gestures. Course deliverable, not a product: no build, no tests, no CI, no package layout.
 
-## Focus file
-`test_distance_arthur.py` — the file to work on. All other `Test_*.py` / `code_*.py` files are intentionally out of scope for now.
+This repo is on branch `ml`, which adds a framework-agnostic synthetic data generator for the planned peak-detection CNN (see "Branch `ml`" below). The CNN itself (model + training + inference) is NOT implemented yet.
+
+## Focus files
+- `test_distance_arthur.py` — the hardware pipeline (real speaker/mic). All other `Test_*.py` / `code_*.py` files are intentionally out of scope for now.
+- `synthetic_data.py` — the framework-agnostic synthetic data generator for the CNN. Do NOT edit `test_distance_arthur.py` for generator work — clone it (it is the source of truth) and modify the clone.
 
 ## How to run
 - `python3 test_distance_arthur.py` — hardware-dependent: plays audio through the speaker and records via the mic. Do not run it without audio hardware attached.
 - The script is not configurable via CLI. It loops `while True` (infinite, endless by design) — stop with Ctrl-C. Each iteration plays/records a 30-sweep frame (~1.16 s of audio) and processes it. Edit `number_of_sweeps` in the file to change per-iteration length.
 - A matplotlib window opens at startup (one figure, redrawn every iteration) and closes on Ctrl-C. It needs a display and a windowing backend (TkAgg/Qt/GTK); on a headless machine the figure does nothing visible.
 - After Ctrl-C, the script prints the median of the accumulated echo-1 distances (distances are accumulated across iterations, not reset per iteration).
+- `.opencode-venv/bin/python3 synthetic_data.py` — regenerates the synthetic dataset (framework-agnostic; no audio hardware needed). CLI: `--samples` (default 1000), `--seed` (default 0), `--out` (default `data/syn_test.npz`).
 - There is no test suite, lint, typecheck, or build step. Do not invent commands.
 
-Requires Python ≥ 3.10 (`match` statement). Dependencies: numpy, scipy, sounddevice, matplotlib. There is no `requirements.txt` or venv. In the default `python3` (`/usr/local/bin/python3`, Python 3.13) numpy and matplotlib are present, but scipy and sounddevice are NOT installed — install them before running.
+Requires Python ≥ 3.10 (`match` statement). Dependencies: numpy, scipy, sounddevice, matplotlib. There is no `requirements.txt`. Use the project venv at `.opencode-venv/bin/python3` (numpy 2.2.6 + scipy 1.18.1, repaired 2026-12-13 — see Gotchas) for the generator and any headless work. System `python3` (`/usr/local/bin/python3`, Python 3.13) has numpy and matplotlib but NOT scipy/sounddevice — do not use it for the generator. The hardware script (`test_distance_arthur.py`) additionally needs sounddevice + an audio device; neither is available headless.
 
 ## Pipeline (test_distance_arthur.py)
 - Frame: linear chirp 16.5→21.5 kHz (8 ms, Hann window) + 30.5 ms silence = 38.5 ms, tiled `number_of_sweeps` (=30) times (~1.16 s per iteration).
@@ -24,12 +28,26 @@ Requires Python ≥ 3.10 (`match` statement). Dependencies: numpy, scipy, soundd
 - Dynamic interface (per iteration): zoom window around the strongest direct peak — envelope trace, red dashed line at the direct peak, grey shaded blind zone (0 → 1.2 ms), blue lines at the echo peaks of the zoom-center peak, title showing the best distance (`np.median` of accumulated echo-1 distances) and sample count.
 - Output per iteration: "Direct Peak @ ... | Echo 1 @ ... | Distance 1 : X cm | Echo 2 @ ... | Distance 2 : Y cm" (or a single-distance variant). After Ctrl-C, a median over the accumulated echo-1 distances is printed.
 
+## Branch `ml` — synthetic data generator (`synthetic_data.py`)
+New on this branch:
+- `synthetic_data.py` — clone of `test_distance_arthur.py`. The `sd.playrec` recording step is replaced by synthesis (direct chirp + 0–3 echo chirps + band-limited 16–22 kHz noise); the loop/matplotlib interface is replaced by batch generation + a save to `data/syn_test.npz`. Everything else (frame/chirp, bandpass, `correlate` → Hilbert envelope, `find_peaks` crop) is identical to the real pipeline, so the network sees the same correlation sidelobe structure. Framework-agnostic: numpy/scipy only, no ML framework.
+  - Window geometry: 1560 samples = 96 pre (2 ms context before the direct peak) + 1464 post (`max_range` 1416 + 48); `DIRECT_OFFSET = 96`.
+  - Output arrays (shapes `(N, 1560, 1)`): `X` (envelope window normalized by its max), `y_direct` (Gaussian σ=3 at the direct-peak lag, clipped to [0,1]), `y_echo` (Gaussian σ=3 at each echo's true lag, clipped to [0,1]).
+  - Per-sample ground truth: direct offset 0.3–1.0 ms (14–48 samples); echo count k ∈ {0,1,2,3} with probs [0.20, 0.40, 0.35, 0.05]; echo distances 0.22–5.0 m (min gap 0.1 m, clipped to [blind_zone+1, max_range]); SNR 5–30 dB; direct amplitude 0.6–1.0; echo amplitude `A_echo_base * sqrt(0.2/d)` (`A_echo_base` ∈ [0.15, 0.5]) — a heuristic, not calibrated acoustic physics.
+- `data/` — generated, gitignored (do NOT commit). Contains `syn_test.npz` (1000 samples, shapes (1000,1560,1), 214 samples with zero echoes, 1429 echo clusters) and `syn_test_prev.npz` (preserved prior 300-sample npz). Regenerate with `synthetic_data.py`.
+- `ml_state.md` — live resume state; keep it updated and committed after every step (VERY short summary of what is being changed) so another agent can pick up where you left off.
+- `.gitignore` — ignores `data/` and `__pycache__/`.
+- Removed on this branch: `Agent Proposals/` (old PDF proposal folder).
+
 ## Gotchas
 - `distances` only ever appends echo-1 distances (`dist_cm1`); echo-2 distances are printed but never appended, so the final median reflects echo-1 only. That is the current behavior, not a bug per se — flag it if you want the median to reflect both echoes.
 - Comment "# Two first echos in the blind zone" is misleading: the search window is the range *after* the blind zone, not the blind zone itself.
 - `sonar_pattern.npy` exists in the repo root but is not referenced by the focus file.
 - File comments mix French and English; the project brief is in French.
-- The script has not been verified end-to-end in this environment (no audio hardware, scipy/sounddevice missing) — treat it as unverified.
+- The hardware script has not been verified end-to-end in this environment (no audio hardware, scipy/sounddevice missing in system python3) — treat it as unverified.
+- The venv's scipy was corrupt (1.15.3 wheel, `_spropack.cpython-313-darwin.so` "zero-fill section" error); fixed 2026-12-13 by `pip install --force-reinstall --no-deps scipy` inside `.opencode-venv` (now 1.18.1). If `import scipy.signal` fails again, redo the same fix.
+- The direct-peak target is always ~offset 96 by construction (windows are cropped around the direct peak), so the direct head learns sub-sample refinement, not coarse localization.
+- The echo-amplitude heuristic is uncalibrated; revisit once the net exists and real data can calibrate it.
 
 ## Instruction sources
 This file is the only instruction source in the repo — no `CLAUDE.md`/`.cursor/rules`/`opencode.json`.
