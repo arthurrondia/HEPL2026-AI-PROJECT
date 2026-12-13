@@ -10,6 +10,7 @@
   - Fixed broken venv scipy (1.15.3 corrupt wheel → `pip install --force-reinstall --no-deps scipy`, now 1.18.1); generator re-verified.
   - Updated `AGENTS.md` for branch `ml`.
   - Added a live matplotlib interface to `synthetic_data.py` (envelope window, direct/echo targets, window layout pre/blind-zone/range/tail shading, per-sample metadata in the title). Disabled with `--no-plot`; degrades gracefully to text-only progress when no display is available. Interface flushes and closes automatically after generation (no blocking `plt.show()`).
+  - Cleaned up non-focus files (2026-12-14): deleted `test_distance.py` (superseded by `test_distance_arthur.py`; buggy `echo_peaks[1]`), `Test_Sonar1.py` (spectrogram-only, no distance logic), `code_11-11-26.py` (one-off FFT exploration). Kept `Test_Corelate.py` and `Test_Dis2.0.py` as baseline/diagnostic material. `Test_Random.py` is kept for a future waveform-comparison repurpose (chirp vs pseudo-random).
 - Next:
   - (Future) wire generator into a training script + net (out of scope for this task).
   - Push branch to remote — blocked by passphrase-protected SSH key + dead agent; needs manual `ssh-add ~/.ssh/id_ecdsa && git push -u origin ml`.

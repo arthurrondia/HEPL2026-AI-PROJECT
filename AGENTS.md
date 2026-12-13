@@ -6,7 +6,7 @@ Acoustic sonar project (course project; French brief in `Supports/Projet_TNS_txt
 This repo is on branch `ml`, which adds a framework-agnostic synthetic data generator for the planned peak-detection CNN (see "Branch `ml`" below). The CNN itself (model + training + inference) is NOT implemented yet.
 
 ## Focus files
-- `test_distance_arthur.py` — the hardware pipeline (real speaker/mic). All other `Test_*.py` / `code_*.py` files are intentionally out of scope for now.
+- `test_distance_arthur.py` — the hardware pipeline (real speaker/mic). The remaining `Test_*.py` files (`Test_Corelate.py`, `Test_Dis2.0.py`, `Test_Random.py`) are intentionally out of scope for now — kept as waveform-comparison/baseline material, not maintained. (`test_distance.py`, `Test_Sonar1.py` and `code_11-11-26.py` were deleted 2026-12-14 as superseded/dead code.)
 - `synthetic_data.py` — the framework-agnostic synthetic data generator for the CNN. Do NOT edit `test_distance_arthur.py` for generator work — clone it (it is the source of truth) and modify the clone.
 
 ## How to run
