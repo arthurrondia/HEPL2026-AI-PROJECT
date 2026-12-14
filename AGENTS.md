@@ -11,15 +11,47 @@ This repo is on branch `ml`, which adds a framework-agnostic synthetic data gene
 - `synthetic_data.py` — the framework-agnostic synthetic data generator for the CNN. Do NOT edit `test_distance_arthur.py` for generator work — clone it (it is the source of truth) and modify the clone.
 
 ## How to run
-- `python3 test_distance_arthur.py` — hardware-dependent: plays audio through the speaker and records via the mic. Do not run it without audio hardware attached.
-- `python3 Test_Random.py` — hardware-dependent: emits chirp + pseudo-random pattern in one play/record session, correlates both templates against the same received signal, and plots the envelopes side by side. Do not run it without audio hardware attached.
+
+### Environment setup (once per machine, before running any script)
+There is no build, test, or CI step. The only requirement is a virtualenv containing the four dependencies listed below. All commands in this file use the venv interpreter `.venv/bin/python` — never the system `python3`.
+
+1. **Check** whether a working venv already exists:
+   ```bash
+   .venv/bin/python -c "import numpy, scipy.signal, matplotlib, sounddevice"
+   ```
+   No output = ready, skip to "Running the scripts". Any error (missing `.venv/`, missing module, broken wheel) = create it:
+   ```bash
+   python3 -m venv .venv
+   .venv/bin/pip install -r requirements.txt
+   ```
+   If `requirements.txt` is absent, fall back to the explicit install:
+   ```bash
+   .venv/bin/pip install numpy scipy sounddevice matplotlib
+   ```
+   `python3` must be Python ≥ 3.10 (`match` statement); 3.11+ is recommended — the tested combination is CPython 3.13 with numpy 2.2.6 + scipy 1.18.1.
+2. **Verify** with the same import check as step 1.
+3. **Freeze** the working set once (after a fresh create or repair) so future clones reproduce it exactly:
+   ```bash
+   .venv/bin/pip freeze > requirements.txt
+   ```
+   An AI agent must run step 1 before executing any script and must not fall back to system `python3` if the check fails.
+
+### Dependencies
+- **numpy** — all scripts (2.2.6 tested)
+- **scipy** — all scripts, `scipy.signal` (1.18.1 tested)
+- **sounddevice** — `test_distance_arthur.py`, `Test_Random.py` only; needs an audio device at runtime
+- **matplotlib** — all scripts; the live plot needs a display, use `--no-plot` headless
+
+### Running the scripts
+- `.venv/bin/python test_distance_arthur.py` — hardware-dependent: plays audio through the speaker and records via the mic. Do not run it without audio hardware attached.
+- `.venv/bin/python Test_Random.py` — hardware-dependent: emits chirp + pseudo-random pattern in one play/record session, correlates both templates against the same received signal, and plots the envelopes side by side. Do not run it without audio hardware attached.
 - The script is not configurable via CLI. It loops `while True` (infinite, endless by design) — stop with Ctrl-C. Each iteration plays/records a 30-sweep frame (~1.16 s of audio) and processes it. Edit `number_of_sweeps` in the file to change per-iteration length.
 - A matplotlib window opens at startup (one figure, redrawn every iteration) and closes on Ctrl-C. It needs a display and a windowing backend (TkAgg/Qt/GTK); on a headless machine the figure does nothing visible.
 - After Ctrl-C, the script prints the median of the accumulated echo-1 distances (distances are accumulated across iterations, not reset per iteration).
-- `.opencode-venv/bin/python3 synthetic_data.py` — regenerates the synthetic dataset (framework-agnostic; no audio hardware needed). CLI: `--samples` (default 1000), `--seed` (default 0), `--out` (default `data/syn_test.npz`), `--no-plot` (disable the live interface, e.g. headless machines).
+- `.venv/bin/python synthetic_data.py` — regenerates the synthetic dataset (framework-agnostic; no audio hardware needed). CLI: `--samples` (default 1000), `--seed` (default 0), `--out` (default `data/syn_test.npz`), `--no-plot` (disable the live interface, e.g. headless machines).
 - There is no test suite, lint, typecheck, or build step. Do not invent commands.
 
-Requires Python ≥ 3.10 (`match` statement). Dependencies: numpy, scipy, sounddevice, matplotlib. There is no `requirements.txt`. Use the project venv at `.opencode-venv/bin/python3` (numpy 2.2.6 + scipy 1.18.1, repaired 2026-12-13 — see Gotchas) for the generator and any headless work. System `python3` (`/usr/local/bin/python3`, Python 3.13) has numpy and matplotlib but NOT scipy/sounddevice — do not use it for the generator. The hardware script (`test_distance_arthur.py`) additionally needs sounddevice + an audio device; neither is available headless.
+Requires Python ≥ 3.10. See "Environment setup" above for venv creation and the interpreter to use.
 
 ## Pipeline (test_distance_arthur.py)
 - Frame: linear chirp 16.5→21.5 kHz (8 ms, Hann window) + 30.5 ms silence = 38.5 ms, tiled `number_of_sweeps` (=30) times (~1.16 s per iteration).
@@ -47,9 +79,13 @@ New on this branch:
 - `sonar_pattern.npy` is referenced by `Test_Random.py` (regenerated there at runtime, seed 42).
 - File comments mix French and English; the project brief is in French.
 - The hardware script has not been verified end-to-end in this environment (no audio hardware, scipy/sounddevice missing in system python3) — treat it as unverified.
-- The venv's scipy was corrupt (1.15.3 wheel, `_spropack.cpython-313-darwin.so` "zero-fill section" error); fixed 2026-12-13 by `pip install --force-reinstall --no-deps scipy` inside `.opencode-venv` (now 1.18.1). If `import scipy.signal` fails again, redo the same fix.
+- The venv's scipy was corrupt (1.15.3 wheel, `_spropack.cpython-313-darwin.so` "zero-fill section" error); fixed 2026-12-13 by `pip install --force-reinstall --no-deps scipy` inside `.venv` (now 1.18.1). If `import scipy.signal` fails again, redo the same fix inside `.venv`.
 - The direct-peak target is always ~offset 96 by construction (windows are cropped around the direct peak), so the direct head learns sub-sample refinement, not coarse localization.
 - The echo-amplitude heuristic is uncalibrated; revisit once the net exists and real data can calibrate it.
 
 ## Instruction sources
-This file is the only instruction source in the repo — no `CLAUDE.md`/`.cursor/rules`/`opencode.json`.
+This file is the primary instruction source in the repo. 
+
+No `CLAUDE.md`/`.cursor/rules`/`opencode.json` are used.
+
+
