@@ -6,11 +6,13 @@ Acoustic sonar project (course project; French brief in `Supports/Projet_TNS_txt
 This repo is on branch `ml`, which adds a framework-agnostic synthetic data generator for the planned peak-detection CNN (see "Branch `ml`" below). The CNN itself (model + training + inference) is NOT implemented yet.
 
 ## Focus files
-- `test_distance_arthur.py` — the hardware pipeline (real speaker/mic). The remaining `Test_*.py` files (`Test_Corelate.py`, `Test_Dis2.0.py`, `Test_Random.py`) are intentionally out of scope for now — kept as waveform-comparison/baseline material, not maintained. (`test_distance.py`, `Test_Sonar1.py` and `code_11-11-26.py` were deleted 2026-12-14 as superseded/dead code.)
+- `test_distance_arthur.py` — the hardware pipeline (real speaker/mic). The remaining `Test_*.py` files (`Test_Corelate.py`, `Test_Dis2.0.py`) are intentionally out of scope for now — kept as baseline material, not maintained. (`test_distance.py`, `Test_Sonar1.py` and `code_11-11-26.py` were deleted 2026-12-14 as superseded/dead code.)
+- `Test_Random.py` — the chirp vs pseudo-random waveform-comparison harness (hardware-dependent). Emits both candidate waveforms back-to-back in a single play/record session, cross-correlates the same received signal with both templates, and plots the two envelopes side by side with detected peaks. Kept for signal-design evidence for the report.
 - `synthetic_data.py` — the framework-agnostic synthetic data generator for the CNN. Do NOT edit `test_distance_arthur.py` for generator work — clone it (it is the source of truth) and modify the clone.
 
 ## How to run
 - `python3 test_distance_arthur.py` — hardware-dependent: plays audio through the speaker and records via the mic. Do not run it without audio hardware attached.
+- `python3 Test_Random.py` — hardware-dependent: emits chirp + pseudo-random pattern in one play/record session, correlates both templates against the same received signal, and plots the envelopes side by side. Do not run it without audio hardware attached.
 - The script is not configurable via CLI. It loops `while True` (infinite, endless by design) — stop with Ctrl-C. Each iteration plays/records a 30-sweep frame (~1.16 s of audio) and processes it. Edit `number_of_sweeps` in the file to change per-iteration length.
 - A matplotlib window opens at startup (one figure, redrawn every iteration) and closes on Ctrl-C. It needs a display and a windowing backend (TkAgg/Qt/GTK); on a headless machine the figure does nothing visible.
 - After Ctrl-C, the script prints the median of the accumulated echo-1 distances (distances are accumulated across iterations, not reset per iteration).
@@ -42,7 +44,7 @@ New on this branch:
 ## Gotchas
 - `distances` only ever appends echo-1 distances (`dist_cm1`); echo-2 distances are printed but never appended, so the final median reflects echo-1 only. That is the current behavior, not a bug per se — flag it if you want the median to reflect both echoes.
 - Comment "# Two first echos in the blind zone" is misleading: the search window is the range *after* the blind zone, not the blind zone itself.
-- `sonar_pattern.npy` exists in the repo root but is not referenced by the focus file.
+- `sonar_pattern.npy` is referenced by `Test_Random.py` (regenerated there at runtime, seed 42).
 - File comments mix French and English; the project brief is in French.
 - The hardware script has not been verified end-to-end in this environment (no audio hardware, scipy/sounddevice missing in system python3) — treat it as unverified.
 - The venv's scipy was corrupt (1.15.3 wheel, `_spropack.cpython-313-darwin.so` "zero-fill section" error); fixed 2026-12-13 by `pip install --force-reinstall --no-deps scipy` inside `.opencode-venv` (now 1.18.1). If `import scipy.signal` fails again, redo the same fix.
