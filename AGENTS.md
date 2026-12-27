@@ -3,12 +3,16 @@
 ## What this is
 Acoustic sonar project (course project; French brief in `Supports/Projet_TNS_txt.txt`): emit a sound signal from a speaker, listen for the echo with the mic, and compute obstacle distance — then track motion, and (ambitiously) recognize hand gestures. Course deliverable, not a product: no build, no tests, no CI, no package layout.
 
-This repo is on branch `ml`, which adds a framework-agnostic synthetic data generator for the planned peak-detection CNN (see "Branch `ml`" below). The CNN itself (model + training + inference) is NOT implemented yet.
+This repo is on branch `ml`. The neural-network part is being redesigned:
+- **`synthetic_data.py` is WRONG and DEPRECATED — do not use it, do not extend it, do not train on its output.** See "Deprecated: `synthetic_data.py`" below for why.
+- **New direction (planned, not implemented yet):** build the training set from *physical* measurements. The sonar profiles come from the real speaker/mic pipeline (`test_distance_arthur.py`) and the ground-truth distance of each profile comes from a VL53L5CX time-of-flight sensor read by a NUCLEO-F411RE (firmware in `Tof/`, see "ToF ground-truth sensor (`Tof/`)" below). The ToF sensor is only used to label data; the final sonar system uses only the speaker and the microphone.
+- No network (model + training + inference) is implemented yet.
 
 ## Focus files
 - `test_distance_arthur.py` — the hardware pipeline (real speaker/mic). The remaining `Test_*.py` files (`Test_Corelate.py`, `Test_Dis2.0.py`) are intentionally out of scope for now — kept as baseline material, not maintained. (`test_distance.py`, `Test_Sonar1.py` and `code_11-11-26.py` were deleted 2026-12-14 as superseded/dead code.)
 - `Test_Random.py` — the chirp vs pseudo-random waveform-comparison harness (hardware-dependent). Emits both candidate waveforms back-to-back in a single play/record session, cross-correlates the same received signal with both templates, and plots the two envelopes side by side with detected peaks. Kept for signal-design evidence for the report.
-- `synthetic_data.py` — the framework-agnostic synthetic data generator for the CNN. Do NOT edit `test_distance_arthur.py` for generator work — clone it (it is the source of truth) and modify the clone.
+- `Tof/` — STM32CubeIDE project for the ToF ground-truth sensor (VL53L5CX on a NUCLEO-F411RE). Source of the distance labels for the future training set.
+- `synthetic_data.py` — **DEPRECATED, do not use** (kept only until it is deleted). Do NOT edit `test_distance_arthur.py` for dataset work — it is the source of truth for the sonar pipeline; a dataset-builder script must reuse its chain (clone or import), not change it.
 
 ## How to run
 
@@ -48,7 +52,8 @@ There is no build, test, or CI step. The only requirement is a virtualenv contai
 - The script is not configurable via CLI. It loops `while True` (infinite, endless by design) — stop with Ctrl-C. Each iteration plays/records a 30-sweep frame (~1.16 s of audio) and processes it. Edit `number_of_sweeps` in the file to change per-iteration length.
 - A matplotlib window opens at startup (one figure, redrawn every iteration) and closes on Ctrl-C. It needs a display and a windowing backend (TkAgg/Qt/GTK); on a headless machine the figure does nothing visible.
 - After Ctrl-C, the script prints the median of the accumulated echo-1 distances (distances are accumulated across iterations, not reset per iteration).
-- `.venv/bin/python synthetic_data.py` — regenerates the synthetic dataset (framework-agnostic; no audio hardware needed). CLI: `--samples` (default 1000), `--seed` (default 0), `--out` (default `data/syn_test.npz`), `--no-plot` (disable the live interface, e.g. headless machines).
+- `synthetic_data.py` — DEPRECATED: do not run it, and do not use `data/syn_test.npz` for training or evaluation.
+- `Tof/` firmware — not a Python script: open `Tof/` in STM32CubeIDE, build and flash the NUCLEO-F411RE, then read its serial output (ST-Link virtual COM port, 115200 baud). See "ToF ground-truth sensor (`Tof/`)".
 - There is no test suite, lint, typecheck, or build step. Do not invent commands.
 
 Requires Python ≥ 3.10. See "Environment setup" above for venv creation and the interpreter to use.
@@ -62,16 +67,34 @@ Requires Python ≥ 3.10. See "Environment setup" above for venv creation and th
 - Dynamic interface (per iteration): zoom window around the strongest direct peak — envelope trace, red dashed line at the direct peak, grey shaded blind zone (0 → 1.2 ms), blue lines at the echo peaks of the zoom-center peak, title showing the best distance (`np.median` of accumulated echo-1 distances) and sample count.
 - Output per iteration: "Direct Peak @ ... | Echo 1 @ ... | Distance 1 : X cm | Echo 2 @ ... | Distance 2 : Y cm" (or a single-distance variant). After Ctrl-C, a median over the accumulated echo-1 distances is printed.
 
-## Branch `ml` — synthetic data generator (`synthetic_data.py`)
-New on this branch:
-- `synthetic_data.py` — clone of `test_distance_arthur.py`. The `sd.playrec` recording step is replaced by synthesis (direct chirp + 0–3 echo chirps + band-limited 16–22 kHz noise); the infinite loop is replaced by batch generation + a save to `data/syn_test.npz`. Everything else (frame/chirp, bandpass, `correlate` → Hilbert envelope, `find_peaks` crop) is identical to the real pipeline, so the network sees the same correlation sidelobe structure. Framework-agnostic: numpy/scipy only, no ML framework. A live matplotlib interface shows the dataset while it is being built: the envelope window, the direct/echo targets, the window layout (pre-context / blind zone / max range / tail) and per-sample metadata (sample index, echo count, distances, SNR, direct amplitude). Disabled with `--no-plot`; degrades gracefully to text-only progress when no display is available.
-  - Window geometry: 1560 samples = 96 pre (2 ms context before the direct peak) + 1464 post (`max_range` 1416 + 48); `DIRECT_OFFSET = 96`.
-  - Output arrays (shapes `(N, 1560, 1)`): `X` (envelope window normalized by its max), `y_direct` (Gaussian σ=3 at the direct-peak lag, clipped to [0,1]), `y_echo` (Gaussian σ=3 at each echo's true lag, clipped to [0,1]).
-  - Per-sample ground truth: direct offset 0.3–1.0 ms (14–48 samples); echo count k ∈ {0,1,2,3} with probs [0.20, 0.40, 0.35, 0.05]; echo distances 0.22–5.0 m (min gap 0.1 m, clipped to [blind_zone+1, max_range]); SNR 5–30 dB; direct amplitude 0.6–1.0; echo amplitude `A_echo_base * sqrt(0.2/d)` (`A_echo_base` ∈ [0.15, 0.5]) — a heuristic, not calibrated acoustic physics.
-- `data/` — generated, gitignored (do NOT commit). Contains `syn_test.npz` (1000 samples, shapes (1000,1560,1), 214 samples with zero echoes, 1429 echo clusters) and `syn_test_prev.npz` (preserved prior 300-sample npz). Regenerate with `synthetic_data.py`.
-- `ml_state.md` — live resume state; keep it updated and committed after every step (VERY short summary of what is being changed) so another agent can pick up where you left off.
-- `.gitignore` — ignores `data/` and `__pycache__/`.
-- Removed on this branch: `Agent Proposals/` (old PDF proposal folder).
+## ToF ground-truth sensor (`Tof/`)
+STM32CubeIDE project (`Tof/Tof.ioc`), generated with CubeMX + the X-CUBE-TOF1 3.4.3 pack.
+- Board: NUCLEO-F411RE (STM32F411RETx). Sensor: VL53L5CX (8x8 multizone ToF, up to ~4 m, ~63° diagonal field of view) on I2C1 (PB8 = SCL, PB9 = SDA, fast mode), reset/control pins configured by the TOF1 BSP (PB3 = `VL53L5CX_I2C_RST`). Serial output on USART2 (PA2/PA3) = ST-Link virtual COM port, 115200 baud.
+- User code: `Tof/Core/Src/avg_distance.c` (+ `Tof/Core/Inc/avg_distance.h`), called from `main.c` (`AvgDistance_Start()` then an endless `AvgDistance_Process()` loop; the ST demo `MX_TOF_Process()` after it is never reached, on purpose).
+- Behaviour: 8x8 continuous ranging at 15 Hz (sensor maximum in 8x8). Every 100 ms it prints one line:
+  `Average: <mm> mm (<valid>/<64> zones)`, or `Average: ---- mm (0/64 zones)` when no zone is valid, or `ERROR: no data from sensor` after 500 ms without a frame.
+- The printed value is the mean of all zones whose `Status[0] == 0` (the BSP maps the raw VL53L5CX target status 5 and 9 to 0 = valid) and with at least one target.
+- Known limitations, to fix before collecting a real dataset:
+  - The mean over all 64 zones mixes the target with the table/walls seen by the wide field of view. For labels, use only the central zones aligned with the speaker/mic axis (indices 27, 28, 35, 36 in 8x8) and take their median.
+  - Output is time-based (every 100 ms) while frames arrive every ~66 ms, so frames are dropped or repeated. Prefer one line per new frame, with the MCU tick, in a machine-friendly format (e.g. `D,<tick_ms>,<mm>,<valid_zones>`).
+  - No timestamp is sent: the PC must timestamp lines on reception to pair them with sonar chirps.
+- `Tof/Debug/` (build output: `.elf`, `.o`, makefiles) is committed by mistake; it should be gitignored. `Tof/Tof_original.ioc.bak` is a leftover backup.
+
+## Planned: physical training set (not implemented yet)
+Goal: a Python script that builds the neural-network training set from real measurements instead of simulation. Arthur will write it later; agents should follow this design unless told otherwise.
+- One run = the sonar pipeline of `test_distance_arthur.py` (same chirp, bandpass, cross-correlation, Hilbert envelope, direct-peak detection) running while the NUCLEO streams ToF distances over serial (pyserial, read in a background thread or non-blocking in the loop).
+- For each chirp: input `X` = envelope window after the direct peak (same crop as the pipeline, e.g. `max_range` = 1416 samples ≈ 0–5 m, normalized by the direct-peak amplitude; background subtraction recommended), label `y` = ToF distance (cm) closest in time to that chirp.
+- The ToF sensor must sit right next to the speaker/mic, pointing along the same axis.
+- Save as `.npz` under `data/` (gitignored), keeping samples in recording order (plus a run/session id if possible).
+- Train/test split must be by run/session or by contiguous blocks, never random per chirp: the 30 chirps of one iteration are nearly identical, so a random split leaks test data into training.
+- The network and the classic method (first echo after the blind zone) must be evaluated on the same held-out real data with the same metrics (error in cm, max error, % within ±5 cm) — required by the course brief.
+
+## Deprecated: `synthetic_data.py`
+**Completely wrong for this project — do not use, extend, or train on it.** It replaced `sd.playrec` by a hand-made simulation (direct chirp + 0–3 delayed copies + band-limited noise) with made-up parameters (echo amplitude heuristic `A_echo_base * sqrt(0.2/d)`, random SNR 5–30 dB, random echo counts/distances), so it does not model the real speaker/mic response, the room, the PC's audio processing or real reflections. A network trained on it would learn the simulator, not the sonar, and the course brief requires the data to be produced by the group ("Vous produisez toutes les données"). Its outputs (`X`, `y_direct`, `y_echo` heatmaps, shapes `(N, 1560, 1)`) and the planned peak-detection CNN built around them are abandoned. It is kept in the repo only until it is deleted; `data/syn_test.npz` / `data/syn_test_prev.npz` are obsolete.
+
+## Repo state files
+- `ml_state.md` — live resume state for agents; keep it updated and committed after every step (VERY short summary of what is being changed) so another agent can pick up where you left off. Its entries about `synthetic_data.py` are obsolete (see above).
+- `.gitignore` — ignores `data/`, `__pycache__/`, `.venv/`, `opencode/` (should also ignore `Tof/Debug/`).
 
 ## Gotchas
 - `distances` only ever appends echo-1 distances (`dist_cm1`); echo-2 distances are printed but never appended, so the final median reflects echo-1 only. That is the current behavior, not a bug per se — flag it if you want the median to reflect both echoes.
@@ -80,8 +103,6 @@ New on this branch:
 - File comments mix French and English; the project brief is in French.
 - The hardware script has not been verified end-to-end in this environment (no audio hardware, scipy/sounddevice missing in system python3) — treat it as unverified.
 - The venv's scipy was corrupt (1.15.3 wheel, `_spropack.cpython-313-darwin.so` "zero-fill section" error); fixed 2026-12-13 by `pip install --force-reinstall --no-deps scipy` inside `.venv` (now 1.18.1). If `import scipy.signal` fails again, redo the same fix inside `.venv`.
-- The direct-peak target is always ~offset 96 by construction (windows are cropped around the direct peak), so the direct head learns sub-sample refinement, not coarse localization.
-- The echo-amplitude heuristic is uncalibrated; revisit once the net exists and real data can calibrate it.
 
 ## Instruction sources
 This file is the primary instruction source in the repo. 
