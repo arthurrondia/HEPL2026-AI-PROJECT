@@ -9,7 +9,7 @@ A) .npy du script d'acquisition (format actuel d'Arthur, ex. envelopes_baseline.
    Le script retrouve chaque son direct, découpe une fenêtre par chirp (96 échantillons
    avant + 1464 après, divisée par son max) et lui donne la distance du tour.
 
-B) .npz au format de synthetic_data.py :
+B) .npz (ancien format, conservé pour compatibilité) :
     X       (N, 1560, 1)  fenêtre d'enveloppe de corrélation : 96 échantillons avant le son
                           direct + 1464 après, divisée par son maximum
     y_echo  (N, 1560, 1)  courbe en cloche à la position de l'écho de l'objet
@@ -45,7 +45,7 @@ from sklearn.neural_network import MLPRegressor
 from sklearn.pipeline import make_pipeline
 from sklearn.preprocessing import StandardScaler
 
-# Mêmes constantes que test_distance_arthur.py / synthetic_data.py
+# Mêmes constantes que test_distance_arthur.py
 FS = 48000
 C = 343.0
 DIRECT = 96                         # position du son direct dans la fenêtre

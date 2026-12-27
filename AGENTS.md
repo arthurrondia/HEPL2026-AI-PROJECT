@@ -6,7 +6,7 @@ Acoustic sonar project (course project; French brief in `Supports/Projet_TNS_txt
 This repo is on branch `ml`. The neural-network part is **implemented** and works:
 - The training set is built from *physical* measurements, not simulation. The sonar profiles come from the real speaker/mic pipeline and the ground-truth distance of each tour comes from a VL53L5CX time-of-flight sensor read by a NUCLEO-F411RE (firmware in `Tof/`, see "ToF ground-truth sensor (`Tof/`)" below). The ToF sensor is only used to label data; the final sonar system uses only the speaker and the microphone.
 - The pipeline is: `test_distance_arthur_tof.py` (acquisition) → `trainingdata/*.npy` (real data) → `train_nn.py` (MLP training + classic-method comparison) → `test_distance_arthur_nn.py` (real-time demo).
-- **`synthetic_data.py` was WRONG and DEPRECATED — deleted 2026-12-27 (branch `cleanup/repo-layout`).** Never recreate it, and never train on simulated data. See "Deprecated: `synthetic_data.py`" below for why.
+- **`synthetic_data.py` was WRONG and DEPRECATED — deleted 2026-12-27 (branch `exam`).** Never recreate it, and never train on simulated data. See "Deprecated: `synthetic_data.py`" below for why.
 
 ## Focus files
 - `test_distance_arthur.py` — the hardware pipeline (real speaker/mic), kept as the baseline reference implementation. The remaining `Test_*.py` files (`archive/Test_Corelate.py`, `archive/Test_Dis2.0.py`) are intentionally out of scope — archived as baseline material, not maintained. (`test_distance.py`, `Test_Sonar1.py` and `code_11-11-26.py` were deleted 2026-12-14 as superseded/dead code.)
