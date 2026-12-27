@@ -69,10 +69,14 @@ static uint32_t com_has_data(void);
 void MX_TOF_Init(void)
 {
   /* USER CODE BEGIN SV */
+  extern void AvgDistance_Run(void);
 
   /* USER CODE END SV */
 
   /* USER CODE BEGIN TOF_Init_PreTreatment */
+  /* Never returns: everything below is ST's demo, which prints text on the
+     serial port. AvgDistance_Run() prints only the distance. */
+  AvgDistance_Run();
 
   /* USER CODE END TOF_Init_PreTreatment */
 

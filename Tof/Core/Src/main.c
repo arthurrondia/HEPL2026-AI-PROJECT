@@ -22,7 +22,7 @@
 
 /* Private includes ----------------------------------------------------------*/
 /* USER CODE BEGIN Includes */
-#include "avg_distance.h"
+
 /* USER CODE END Includes */
 
 /* Private typedef -----------------------------------------------------------*/
@@ -89,17 +89,7 @@ int main(void)
   MX_GPIO_Init();
   MX_TOF_Init();
   /* USER CODE BEGIN 2 */
-  if (AvgDistance_Start() != 0)
-  {
-    Error_Handler();
-  }
 
-  /* Never leaves this loop: MX_TOF_Process() below is ST's demo, which prints
-     a full table instead of the average. */
-  while (1)
-  {
-    AvgDistance_Process();
-  }
   /* USER CODE END 2 */
 
   /* Infinite loop */

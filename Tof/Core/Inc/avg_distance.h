@@ -6,11 +6,9 @@
 extern "C" {
 #endif
 
-/* Starts ranging. Call once, after MX_TOF_Init(). Returns 0 if OK. */
-int  AvgDistance_Start(void);
-
-/* Reads the sensor when a frame is ready and prints when due. Call in a loop. */
-void AvgDistance_Process(void);
+/* Initialises the serial port and the sensor, then prints the average distance
+   in mm forever, or -1 when it is invalid. Never returns. */
+void AvgDistance_Run(void);
 
 #ifdef __cplusplus
 }
