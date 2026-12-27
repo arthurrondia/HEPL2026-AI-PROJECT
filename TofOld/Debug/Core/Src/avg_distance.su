@@ -1,3 +1,0 @@
-../Core/Src/avg_distance.c:28:13:compute_average	24	static
-../Core/Src/avg_distance.c:50:5:AvgDistance_Start	32	static
-../Core/Src/avg_distance.c:76:6:AvgDistance_Process	16	static
