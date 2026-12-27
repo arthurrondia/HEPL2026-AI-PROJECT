@@ -42,8 +42,8 @@ The project requires a virtual environment to ensure dependency consistency. All
 - **Function**: Live display of the network estimate, the classic method (raw and calibrated), and the ToF reference distance, plus a time-series of the three. Requires the trained model.
 - **Useful options**: `--port COM5` (serial port), `--no-tof` (no Nucleo), `--replay trainingdata/envelopes_poney.npy` (replay recorded tours without the mic).
 
-### Signal Analysis
-- **Execution**: `.venv/bin/python Test_Random.py`
+### Signal Analysis (archived)
+- **Execution**: `.venv/bin/python archive/Test_Random.py`
 - **Function**: Compares the performance of chirp versus pseudo-random waveforms for signal-design evidence.
 
 ### ToF Ground-Truth Sensor (`Tof/`)
@@ -51,10 +51,10 @@ The project requires a virtual environment to ensure dependency consistency. All
 - **Build/flash**: open `Tof/` in STM32CubeIDE (CubeMX project `Tof/Tof.ioc`, X-CUBE-TOF1 pack), build and flash the board.
 - **Output**: ST-Link virtual COM port at 115200 baud, one line every 100 ms: a bare number (distance in mm, or `-1` when invalid).
 - **Function**: provides the reference distance used to label the training set and to draw the calibration curve.
-- The previous firmware is kept in `TofOld/` (unmaintained, kept for reference).
+- The previous firmware is kept in `archive/TofOld/` (unmaintained, kept for reference).
 
-### Deprecated
-- `synthetic_data.py` is **deprecated and must not be used**: its simulation does not model the real hardware or room, so it is not suitable for training or evaluation. It will be removed.
+### Removed
+- `synthetic_data.py` was **deprecated and has been deleted**: its simulation does not model the real hardware or room, so it was not suitable for training or evaluation.
 
 ## Project Structure
 - `test_distance_arthur.py`: Primary hardware pipeline (real-time distance measurement).
@@ -64,10 +64,7 @@ The project requires a virtual environment to ensure dependency consistency. All
 - `trainingdata/`: Real measurement sessions (`.npy` files).
 - `resultats_nn/`: Trained model and calibration plot (`mlp_distance.joblib`, `etalonnage_nn_vs_classique.png`).
 - `Tof/`: STM32CubeIDE project for the VL53L5CX ToF ground-truth sensor (NUCLEO-F411RE).
-- `TofOld/`: previous ToF firmware (kept for reference, unmaintained).
-- `synthetic_data.py`: deprecated synthetic generator (do not use, to be removed).
-- `Test_Random.py`: Evaluation tool for waveform comparison.
-- `Test_Corelate.py`, `Test_Dis2.0.py`: baseline/diagnostic scripts (unmaintained).
+- `archive/`: unmaintained material kept for reference — `archive/TofOld/` (previous ToF firmware), `archive/Test_Random.py` (waveform comparison), `archive/Test_Corelate.py`, `archive/Test_Dis2.0.py` (baseline/diagnostic scripts).
 - `requirements.txt`: List of required Python packages.
 - `AGENTS.md`: Technical guidelines and environment instructions for AI agents.
 
