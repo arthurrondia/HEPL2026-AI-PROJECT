@@ -1,4 +1,5 @@
 import numpy as np
+import serial
 import sounddevice as sd
 import matplotlib.pyplot as plt
 from scipy.signal import chirp, butter, sosfilt, correlate, hilbert, find_peaks
@@ -14,6 +15,7 @@ silence_duration = max_range_time + 0.001       #
 number_of_sweeps = 30
 blind_zone = int(0.0012 * fs)   # 1.2 ms (~20 cm min distance)
 max_range = int(max_range_time * fs)
+stm = serial.Serial('/dev/ttyACM0', 115200, timeout=1)   # serial port for the ranging (timeout avoids blocking forever)
 
 
 # 1. Frame creation: chirp plus silence
@@ -29,6 +31,33 @@ frame_len = len(frame)
 x_signal = np.tile(frame, number_of_sweeps).astype(np.float32)
 sos = butter(6, [16000, 22000], btype='bandpass', fs=fs, output='sos') #bandpass filter def
 distances = []
+
+# --- NEW: fixed envelope length and record structure ---
+n_samples = len(x_signal) - len(one_chirp) + 1           # constant for the whole file
+rx_dtype = np.dtype([
+    ('envelope',      np.float32, (n_samples,)),          # n samples per row
+    ('true_distance', np.float64),
+])
+records = []                                              # list of (envelope, true_distance)
+
+
+# --- NEW: read only the freshest valid positive distance from the STM ---
+def read_fresh_distance(port):
+    """Return the newest valid positive distance from the STM, or None."""
+    port.reset_input_buffer()             # drop lines queued before this shot
+    port.readline()                       # discard a possibly partial line
+    raw = port.readline()                 # first complete line after the reset
+    line = raw.decode(errors='ignore').strip()
+    if not line:
+        return None                       # timeout: no fresh value
+    try:
+        value = float(line)
+    except ValueError:
+        return None                       # not a number
+    if not np.isfinite(value) or value <= 0:
+        return None                       # negative, zero, NaN or inf
+    return value
+
 
 # Dynamic interface: one figure, redrawn every iteration
 plt.ion()
@@ -50,6 +79,11 @@ try:
         # 4. Cross-correlation + smooth Hilbert envelope
         correlation = correlate(filtered_rx, one_chirp, mode='valid')
         envelope = np.abs(hilbert(correlation))
+
+        # --- NEW: store only fresh, valid distances (paired with this envelope) ---
+        true_distance = read_fresh_distance(stm)
+        if true_distance is not None:
+            records.append((envelope.astype(np.float32), true_distance))
 
         # 5. Relative peak finding
         direct_peaks, _ = find_peaks(
@@ -110,13 +144,16 @@ try:
                         echo_indices.append(idx_echo2)
                     print(f"Direct Peak @ {idx_direct/fs*1000:.1f} ms -> Echo 1 @ {idx_echo1/fs*1000:.1f} ms | Distance 1 : {dist_cm1:.2f} cm | Echo 2 @ {idx_echo2/fs*1000:.1f} ms | Distance 2 : {dist_cm2:.2f} cm")
         # --- Dynamic interface update ---
+        best = np.median(distances) if distances else None
+        true_txt = f"{true_distance:.1f} cm" if true_distance is not None else "no fresh value"
+        best_txt = f"{best:.1f} cm" if best is not None else "--"
+
+        ax.clear()
         if p0 is not None:
-            best = np.median(distances) if distances else None
             win_start = max(0, p0 - int(0.002 * fs))
             win_end = min(len(envelope), p0 + max_range)
             t_ms = (np.arange(win_start, win_end) - p0) / fs * 1000
 
-            ax.clear()
             ax.plot(t_ms, envelope[win_start:win_end], color='0.4', lw=0.8)
             ax.axvline(0, color='r', linestyle='--', label='Direct')
             ax.axvspan(0, blind_zone / fs * 1000, color='0.85', alpha=0.6, label='Blind zone')
@@ -124,17 +161,31 @@ try:
                 ax.axvline((idx_echo - p0) / fs * 1000, color='b', lw=1.2)
             ax.set_xlabel('ms after direct peak')
             ax.set_ylabel('Envelope')
-            ax.set_title(f'Best distance: {best:.1f} cm (n={len(distances)})' if best is not None else 'No echo yet')
             ax.legend(loc='upper right', fontsize='small')
-            ax.grid(True)
-            plt.pause(0.001)
+        else:
+            ax.set_xlabel('ms after direct peak')
+            ax.set_ylabel('Envelope')
+            ax.text(0.5, 0.5, 'No direct peak', ha='center', va='center', transform=ax.transAxes)
+
+        ax.set_title(f'True distance: {true_txt} | Measured median: {best_txt} (n={len(distances)})')
+        ax.grid(True)
+        plt.pause(0.001)
 
 except KeyboardInterrupt:
     print(f"Stopping...")
     plt.close(fig)
 
+# --- NEW: close the port and save the table ---
+stm.close()
+
+if records:
+    data = np.array(records, dtype=rx_dtype)
+    np.save('envelopes.npy', data)
+    print(f"Saved {len(data)} measurements to envelopes.npy")
+else:
+    print("No valid measurements to save.")
+
 if distances:
     print(f"\nMedian : {np.median(distances):.2f} cm")
 else:
     print("\nNo echo detected.")
-
