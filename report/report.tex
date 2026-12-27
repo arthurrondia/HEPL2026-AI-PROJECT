@@ -1,0 +1,91 @@
+\documentclass[french,10pt,a4paper,titlepage]{article}
+\usepackage{amsmath}
+\usepackage[T1]{fontenc}
+\usepackage{lmodern}
+\usepackage[margin=3cm]{geometry}
+\usepackage{graphicx}
+\usepackage{hyperref}
+\usepackage{float}
+\usepackage{amssymb}
+\usepackage{xcolor}
+\usepackage[subrefformat=parens]{subcaption}
+\usepackage{babel}
+\usepackage[outdir=./images/]{epstopdf}
+\usepackage[font=small,labelfont=bf]{caption}
+\usepackage{fancyhdr}
+\usepackage[style=ieee]{biblatex}
+\usepackage{csquotes}
+\usepackage{siunitx}
+\usepackage{tikz}
+\usepackage{listings}
+\usetikzlibrary{calc}
+\usetikzlibrary{babel}
+\usetikzlibrary{shapes,arrows,positioning}
+
+%ensuring that the product symbol for siunitx is the dot, not the cross
+\sisetup{exponent-product = \cdot, output-product = \cdot}
+
+%defining the code listing style
+\definecolor{codegray}{rgb}{0.5,0.5,0.5}
+\definecolor{coolgreen}{rgb}{0.2,0.6,0.2}
+\usepackage{listings}
+\lstdefinestyle{emil}{
+	%basicstyle=\ttfamily,
+	numberstyle=\color{codegray},
+	commentstyle=\color{coolgreen},
+	keywordstyle=\color{orange},
+	identifierstyle=\color{blue},
+	breakatwhitespace=false,
+	breaklines=true,
+	captionpos=b,
+	keepspaces=true,
+	numbers=left,
+	numbersep=3pt,
+	showspaces=false,
+	showstringspaces=false,
+	showtabs=false,
+	tabsize=2,
+	xleftmargin=12pt,
+	xrightmargin=12pt
+}
+\lstset{style=emil}
+
+%defining fancyhdr base settings
+\fancypagestyle{arthurstyle}{
+	\fancyhead{}
+	%\fancyhead[RO,RE]{\textbf{Modulation et FPGA}}
+	\fancyhead[L]{\leftmark}
+	\fancyfoot{}
+	\fancyfoot[LE,RO]{\thepage}
+	\fancyfoot[LO,CE]{2026 CLOES Maxime, ERNST Jeremy, RONDIA Arthur}
+	\renewcommand{\headrulewidth}{0.4pt}
+	\renewcommand{\footrulewidth}{0.4pt}
+}
+
+\pagestyle{arthurstyle}
+
+\AddToHook{cmd/section/before}{\clearpage}
+
+
+\title{\centering\includegraphics[width=5cm]{media/hepl_logo.png}\\Traitement du signal \\ \large Sonar algorithmique et neuronal}
+\author{CLOES Maxime, ERNST Jeremy, RONDIA Arthur}
+
+\begin{document}
+	\tikzset{
+		block/.style = {draw, fill=white, rectangle, minimum height=3em, minimum width=3em},
+		tmp/.style  = {coordinate},
+		sum/.style= {draw, fill=white, circle, node distance=1cm},
+		input/.style = {coordinate},
+		output/.style= {coordinate},
+		pinstyle/.style = {pin edge={to-,thin,black}
+		}
+	}
+	\maketitle
+	\tableofcontents
+	\section{Introduction}
+	\section{Conclusions}
+	\begin{appendix}
+		\section{Appendice}
+	\end{appendix}
+
+\end{document}
