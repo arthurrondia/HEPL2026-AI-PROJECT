@@ -15,6 +15,8 @@ qui doit être fourni par l'utilisateur et peut différer de l'intervalle réel.
 
 Utilisation depuis la racine du dépôt :
     .venv/bin/python test_distance_arthur_inclusive.py --no-tof
+    .venv/bin/python test_distance_arthur_inclusive.py --list-models
+    .venv/bin/python test_distance_arthur_inclusive.py --model exp_64_32 --no-tof
     .venv/bin/python test_distance_arthur_inclusive.py --port COM5
     .venv/bin/python test_distance_arthur_inclusive.py --replay trainingdata/envelopes_poney.npy
     .venv/bin/python test_distance_arthur_inclusive.py --replay trainingdata/envelopes_poney.npy --replay-interval 1.5
@@ -29,8 +31,9 @@ import matplotlib.pyplot as plt
 import numpy as np
 
 from test_distance_arthur_nn import (
-    BLIND, DIRECT, HISTORY, envelope_from_recording, fs, process_tour,
-    read_fresh_distance, x_signal,
+    BLIND, DIRECT, HISTORY, envelope_from_recording, format_model_summary, fs,
+    print_available_models, process_tour, read_fresh_distance,
+    resolve_model_path, x_signal,
 )
 
 
@@ -60,20 +63,27 @@ def positive_interval(value):
 
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("--model", default="resultats_nn/mlp_distance.joblib", help="modèle de train_nn.py")
+    ap.add_argument("--model", default="resultats_nn/mlp_distance.joblib",
+                    help="chemin ou nom d'un modèle de train_nn.py (dans resultats_nn/ ou archive/)")
+    ap.add_argument("--list-models", action="store_true",
+                    help="afficher les modèles disponibles dans resultats_nn/ et quitter")
     ap.add_argument("--port", default="/dev/ttyACM0", help="port série de la Nucleo (Windows : COM5...)")
     ap.add_argument("--no-tof", action="store_true", help="ne pas lire le capteur ToF")
     ap.add_argument("--replay", help="rejouer un .npy enregistré au lieu du micro")
     ap.add_argument("--replay-interval", type=positive_interval, metavar="SECONDES",
                     help="intervalle supposé constant entre les tours du replay")
     args = ap.parse_args()
+    if args.list_models:
+        print_available_models()
+        return
     if args.replay_interval is not None and not args.replay:
         ap.error("--replay-interval nécessite --replay")
 
-    saved = joblib.load(args.model)
+    model_path = resolve_model_path(args.model)
+    saved = joblib.load(model_path)
     if "calib" not in saved:
         print("Attention : modèle sans étalonnage -> classique étalonnée = brute")
-    print(f"Modèle chargé : {args.model} (entrée {saved['n_in']} échantillons)")
+    print(f"Modèle chargé : {format_model_summary(model_path, saved)}")
 
     replay = None
     if args.replay:

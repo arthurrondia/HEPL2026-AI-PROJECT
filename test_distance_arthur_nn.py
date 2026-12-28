@@ -15,6 +15,8 @@
 
 Utilisation (depuis la racine du dépôt, après avoir lancé train_nn.py) :
     python test_distance_arthur_nn.py                       # port série par défaut
+    python test_distance_arthur_nn.py --list-models         # lister les modèles disponibles
+    python test_distance_arthur_nn.py --model exp_64_32     # nom (dans resultats_nn/) ou chemin
     python test_distance_arthur_nn.py --sweeps 10           # nb de chirps par tour
     python test_distance_arthur_nn.py --port COM5           # Windows
     python test_distance_arthur_nn.py --no-tof              # sans la Nucleo
@@ -29,6 +31,7 @@ import argparse
 import threading
 import time
 from collections import deque
+from pathlib import Path
 
 import joblib
 import matplotlib.pyplot as plt
@@ -147,6 +150,75 @@ def positive_int(value):
     return count
 
 
+def list_available_models(models_dir="resultats_nn"):
+    """Liste les modèles .joblib dans models_dir et models_dir/archive."""
+    base = Path(models_dir)
+    found = []
+    if base.is_dir():
+        found.extend(sorted(base.glob("*.joblib")))
+        archive = base / "archive"
+        if archive.is_dir():
+            found.extend(sorted(archive.glob("*.joblib")))
+    return found
+
+
+def format_model_summary(path, saved):
+    """Résumé lisible d'un modèle chargé (compatible avec les anciens .joblib)."""
+    parts = [f"entrée {saved['n_in']} échantillons"]
+    meta = saved.get("metadata")
+    if isinstance(meta, dict):
+        if meta.get("hidden"):
+            parts.append(f"couches {tuple(meta['hidden'])}")
+        if meta.get("val_mae_mm") is not None:
+            parts.append(f"val {meta['val_mae_mm']:.1f} mm")
+        if meta.get("created_at"):
+            parts.append(meta["created_at"])
+        datasets = meta.get("datasets")
+        if datasets:
+            ds_names = ", ".join(d["name"] for d in datasets)
+            parts.append(f"données : {ds_names}")
+    else:
+        parts.append("ancien format sans métadonnées")
+    return f"{path} ({' | '.join(parts)})"
+
+
+def print_available_models(models_dir="resultats_nn"):
+    models = list_available_models(models_dir)
+    if not models:
+        print(f"Aucun modèle .joblib trouvé dans {models_dir}/")
+        return
+    print(f"Modèles disponibles dans {models_dir}/ :")
+    for path in models:
+        try:
+            saved = joblib.load(path)
+            print(f"  - {format_model_summary(path, saved)}")
+        except Exception as exc:
+            print(f"  - {path} (illisible : {exc})")
+
+
+def resolve_model_path(spec, models_dir="resultats_nn"):
+    """Accepte un chemin direct, ou un nom (avec/sans .joblib) dans models_dir ou archive/."""
+    direct = Path(spec)
+    if direct.is_file():
+        return direct
+    base = Path(models_dir)
+    candidates = [
+        base / spec,
+        base / f"{spec}.joblib",
+        base / "archive" / spec,
+        base / "archive" / f"{spec}.joblib",
+    ]
+    for cand in candidates:
+        if cand.is_file():
+            return cand
+    available = list_available_models(models_dir)
+    msg = f"Modèle introuvable : {spec}"
+    if available:
+        listing = "\n".join(f"  - {p}" for p in available)
+        msg += f"\nModèles disponibles :\n{listing}"
+    raise SystemExit(msg)
+
+
 def process_tour(envelope, saved):
     """Distances d'un tour : réseau, classique brute, classique étalonnée (mm, médianes)."""
     W = windows_from_envelope(envelope)
@@ -162,7 +234,10 @@ def process_tour(envelope, saved):
 
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("--model", default="resultats_nn/mlp_distance.joblib", help="modèle de train_nn.py")
+    ap.add_argument("--model", default="resultats_nn/mlp_distance.joblib",
+                    help="chemin ou nom d'un modèle de train_nn.py (dans resultats_nn/ ou archive/)")
+    ap.add_argument("--list-models", action="store_true",
+                    help="afficher les modèles disponibles dans resultats_nn/ et quitter")
     ap.add_argument("--port", default="/dev/ttyACM0", help="port série de la Nucleo (Windows : COM5...)")
     ap.add_argument("--no-tof", action="store_true", help="ne pas lire le capteur ToF")
     ap.add_argument("--replay", help="rejouer un .npy enregistré au lieu du micro")
@@ -170,10 +245,15 @@ def main():
                     help=f"nombre de chirps par tour en direct (défaut : {number_of_sweeps})")
     args = ap.parse_args()
 
-    saved = joblib.load(args.model)
+    if args.list_models:
+        print_available_models()
+        return
+
+    model_path = resolve_model_path(args.model)
+    saved = joblib.load(model_path)
     if "calib" not in saved:
         print("Attention : modèle sans étalonnage (ancien train_nn.py) -> classique étalonnée = brute")
-    print(f"Modèle chargé : {args.model} (entrée {saved['n_in']} échantillons)")
+    print(f"Modèle chargé : {format_model_summary(model_path, saved)}")
 
     # Source des enveloppes : micro en direct, ou fichier rejoué
     replay = None
@@ -203,6 +283,8 @@ def main():
     # Interface : artistes créés une fois puis mis à jour en place (sans clear/tight_layout)
     plt.ion()
     fig, (ax_env, ax_hist) = plt.subplots(2, 1, figsize=(12, 8))
+    if fig.canvas.manager is not None and hasattr(fig.canvas.manager, "set_window_title"):
+        fig.canvas.manager.set_window_title(f"Sonar NN — {model_path.name}")
     hist = {k: deque(maxlen=HISTORY) for k in ("t", "nn", "classic_cal", "tof")}
     axis_mm = (np.arange(1560) - DIRECT) / fs * 343.0 / 2 * 1000
 
