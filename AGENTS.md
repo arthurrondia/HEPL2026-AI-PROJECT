@@ -3,16 +3,17 @@
 ## What this is
 Acoustic sonar project (course project; French brief in `Supports/Projet_TNS_txt.txt`): emit a sound signal from a speaker, listen for the echo with the mic, and compute obstacle distance — then track motion, and (ambitiously) recognize hand gestures. Course deliverable, not a product: no build, no tests, no CI, no package layout.
 
-This repo is on branch `ml`. The neural-network part is **implemented** and works:
+The neural-network pipeline is **implemented**:
 - The training set is built from *physical* measurements, not simulation. The sonar profiles come from the real speaker/mic pipeline and the ground-truth distance of each tour comes from a VL53L5CX time-of-flight sensor read by a NUCLEO-F411RE (firmware in `Tof/`, see "ToF ground-truth sensor (`Tof/`)" below). The ToF sensor is only used to label data; the final sonar system uses only the speaker and the microphone.
 - The pipeline is: `test_distance_arthur_tof.py` (acquisition) → `trainingdata/*.npy` (real data) → `train_nn.py` (MLP training + classic-method comparison) → `test_distance_arthur_nn.py` (real-time demo).
-- **`synthetic_data.py` was WRONG and DEPRECATED — deleted 2026-12-27 (branch `exam`).** Never recreate it, and never train on simulated data. See "Deprecated: `synthetic_data.py`" below for why.
+- **`synthetic_data.py` was WRONG and DEPRECATED — deleted 2026-12-27.** Never recreate it, and never train on simulated data. See "Deprecated: `synthetic_data.py`" below for why.
 
 ## Focus files
 - `test_distance_arthur.py` — the hardware pipeline (real speaker/mic), kept as the baseline reference implementation. The remaining `Test_*.py` files (`archive/Test_Corelate.py`, `archive/Test_Dis2.0.py`) are intentionally out of scope — archived as baseline material, not maintained. (`test_distance.py`, `Test_Sonar1.py` and `code_11-11-26.py` were deleted 2026-12-14 as superseded/dead code.)
 - `test_distance_arthur_tof.py` — **acquisition script**: same sonar chain as `test_distance_arthur.py`, plus serial read of the ToF sensor, plus saving of the measurements to `envelopes.npy` (one row per tour).
 - `train_nn.py` — **training script**: loads `.npy` (or legacy `.npz`) session files, trains an MLP, calibrates the classic method, compares both on the same held-out data, saves `resultats_nn/mlp_distance.joblib` + `resultats_nn/etalonnage_nn_vs_classique.png`.
 - `test_distance_arthur_nn.py` — **real-time demo**: network + classic (raw/calibrated) + ToF, with live plot. Imports window-cutting/classic-method logic from `train_nn.py`.
+- `test_distance_arthur_inclusive.py` — network distance demo with signed radial velocity between consecutive tours. Replay velocity requires a user-supplied assumed interval because recorded sessions lack timestamps.
 - `trainingdata/` — real measurement sessions (`.npy` files), committed. This is the dataset used for training.
 - `resultats_nn/` — trained model + calibration plot, committed.
 - `archive/Test_Random.py` — the chirp vs pseudo-random waveform-comparison harness (hardware-dependent, archived). Emits both candidate waveforms back-to-back in a single play/record session, cross-correlates the same received signal with both templates, and plots the two envelopes side by side with detected peaks. Kept for signal-design evidence for the report.
@@ -21,46 +22,40 @@ This repo is on branch `ml`. The neural-network part is **implemented** and work
 
 ## How to run
 
-### Environment setup (once per machine, before running any script)
-There is no build, test, or CI step. The only requirement is a virtualenv containing the dependencies listed below. All commands in this file use the venv interpreter `.venv/bin/python` — never the system `python3`.
+### Environment setup
+There is no build, test, or CI step. A virtual environment is local to each checkout and is not provided by the repository. The commands below use the Unix-style `.venv/bin/python`; on Windows use `.venv\Scripts\python.exe` instead.
 
-1. **Check** whether a working venv already exists:
+1. Before running any project script, **check** the environment:
    ```bash
    .venv/bin/python -c "import numpy, scipy.signal, matplotlib, sounddevice, sklearn, joblib, serial"
    ```
-   No output = ready, skip to "Running the scripts". Any error (missing `.venv/`, missing module, broken wheel) = create it:
+2. If the environment is missing, create it with Python ≥ 3.10 (3.11+ recommended) and install the tracked dependencies:
    ```bash
    python3 -m venv .venv
-   .venv/bin/pip install -r requirements.txt
+   .venv/bin/python -m pip install -r requirements.txt
    ```
-   If `requirements.txt` is absent, fall back to the explicit install:
-   ```bash
-   .venv/bin/pip install numpy scipy sounddevice matplotlib scikit-learn joblib pyserial
-   ```
-   `python3` must be Python ≥ 3.10 (`match` statement); 3.11+ is recommended — the tested combination is CPython 3.13 with numpy 2.2.6 + scipy 1.18.1.
-2. **Verify** with the same import check as step 1.
-3. **Freeze** the working set once (after a fresh create or repair) so future clones reproduce it exactly:
-   ```bash
-   .venv/bin/pip freeze > requirements.txt
-   ```
-   An AI agent must run step 1 before executing any script and must not fall back to system `python3` if the check fails.
+   If an existing environment fails the import check, diagnose or repair it using the tracked requirements; do not assume every checkout has the same problem. If `requirements.txt` is absent, the dependencies below can be installed explicitly.
+3. Repeat the import check before running scripts. An AI agent must not fall back to system `python3` to run project scripts if the check fails.
+
+Do not overwrite `requirements.txt` merely because a local environment was created or repaired. Update the tracked dependency versions deliberately when needed; the saved scikit-learn model may require the version used to train it.
 
 ### Dependencies
-- **numpy** — all scripts (2.2.6 tested)
-- **scipy** — all scripts, `scipy.signal` (1.18.1 tested)
-- **sounddevice** — `test_distance_arthur.py`, `test_distance_arthur_tof.py`, `test_distance_arthur_nn.py`, `archive/Test_Random.py`; needs an audio device at runtime
+- **numpy** — all scripts
+- **scipy** — all scripts, `scipy.signal`
+- **sounddevice** — `test_distance_arthur.py`, `test_distance_arthur_tof.py`, `test_distance_arthur_nn.py`, `test_distance_arthur_inclusive.py`, `archive/Test_Random.py`; needs an audio device at runtime
 - **matplotlib** — all scripts; the live plot needs a display
 - **scikit-learn** — `train_nn.py` (MLPRegressor, StandardScaler, pipeline)
-- **joblib** — `train_nn.py`, `test_distance_arthur_nn.py` (model save/load)
-- **pyserial** — `test_distance_arthur_tof.py`, `test_distance_arthur_nn.py` (ToF serial read); needs the Nucleo connected
+- **joblib** — `train_nn.py`, `test_distance_arthur_nn.py`, `test_distance_arthur_inclusive.py` (model save/load)
+- **pyserial** — `test_distance_arthur_tof.py`, `test_distance_arthur_nn.py`, `test_distance_arthur_inclusive.py` (ToF serial read); needs the Nucleo connected
 
 ### Running the scripts
 - `.venv/bin/python test_distance_arthur.py` — hardware-dependent: plays audio through the speaker and records via the mic. Do not run it without audio hardware attached.
 - `.venv/bin/python test_distance_arthur_tof.py` — hardware-dependent (audio + Nucleo): same sonar chain + ToF serial read; saves `envelopes.npy` on Ctrl-C (one row per tour). Edit the serial port (`/dev/ttyACM0` by default) in the file if needed.
 - `.venv/bin/python train_nn.py trainingdata/` — trains the MLP on real data, compares with the classic method, saves the model + plot. Options: `--test <file>` (hold out a whole session), `--hidden 64,32,16,8`, `--runs N`, `--portee-mm 2000`, `--block 10`, `--out resultats_nn`. Not hardware-dependent.
 - `.venv/bin/python test_distance_arthur_nn.py` — hardware-dependent (audio); live demo of the network + classic + ToF. Options: `--port COM5`, `--no-tof`, `--replay trainingdata/envelopes_poney.npy` (replay recorded tours without the mic). Requires the trained model.
+- `.venv/bin/python test_distance_arthur_inclusive.py` — same distance demo with signed radial velocity in m/s; supports the same options plus `--replay-interval <seconds>` for an assumed interval between recorded tours. Without that interval replay velocity is unavailable.
 - `.venv/bin/python archive/Test_Random.py` — hardware-dependent: emits chirp + pseudo-random pattern in one play/record session, correlates both templates against the same received signal, and plots the envelopes side by side. Do not run it without audio hardware attached.
-- The scripts are not configurable via CLI except `train_nn.py` and `test_distance_arthur_nn.py`. They loop `while True` (endless by design) — stop with Ctrl-C. Each iteration plays/records a 30-sweep frame (~1.16 s of audio) and processes it. Edit `number_of_sweeps` in the file to change per-iteration length.
+- `train_nn.py`, `test_distance_arthur_nn.py`, and `test_distance_arthur_inclusive.py` accept CLI options. Live acquisition runs until stopped with Ctrl-C or the plot is closed. Each iteration plays/records a 30-sweep frame (~1.16 s of audio) and processes it. Edit `number_of_sweeps` in the relevant file to change per-iteration length.
 - A matplotlib window opens at startup (one figure, redrawn every iteration) and closes on Ctrl-C. It needs a display and a windowing backend (TkAgg/Qt/GTK); on a headless machine the figure does nothing visible.
 - `synthetic_data.py` — DEPRECATED and deleted 2026-12-27: do not recreate it, and do not use `data/syn_test.npz` for training or evaluation.
 - `Tof/` firmware — not a Python script: open `Tof/` in STM32CubeIDE, build and flash the NUCLEO-F411RE, then read its serial output (ST-Link virtual COM port, 115200 baud). See "ToF ground-truth sensor (`Tof/`)".
@@ -116,9 +111,7 @@ STM32CubeIDE project (`Tof/Tof.ioc`), generated with CubeMX + the X-CUBE-TOF1 3.
 - Comment "# Two first echos in the blind zone" is misleading: the search window is the range *after* the blind zone, not the blind zone itself.
 - `sonar_pattern.npy` is referenced by `archive/Test_Random.py` (regenerated there at runtime, seed 42); it is gitignored.
 - File comments mix French and English; the project brief is in French.
-- The hardware scripts have not been verified end-to-end in this environment (no audio hardware) — treat them as unverified.
-- The venv's scipy was corrupt (1.15.3 wheel, `_spropack.cpython-313-darwin.so` "zero-fill section" error); fixed 2026-12-13 by `pip install --force-reinstall --no-deps scipy` inside `.venv` (now 1.18.1). If `import scipy.signal` fails again, redo the same fix inside `.venv`.
-- `.venv/` does not exist on this machine yet — create it before running any script.
+- Hardware scripts require a speaker/microphone (and, for ToF features, a connected NUCLEO-F411RE). On machines without that hardware, treat live behavior as unverified.
 
 ## Instruction sources
 This file is the primary instruction source in the repo.
