@@ -2,7 +2,7 @@
 
 - Branch: `ml` (from `main`). Latest work: physical dataset + MLP training + real-time demo.
 - Done (2026-12-27, branch `exam`):
-  - **Repo cleanup**: deleted `synthetic_data.py` (deprecated) and both `*.ioc.bak` backups; moved `TofOld/`, `Test_Random.py`, `Test_Corelate.py`, `Test_Dis2.0.py` to `archive/`; untracked `sonar_pattern.npy` (regenerated at runtime). `.gitignore` now uses generic `**/Debug/` + build-artifact patterns and ignores `/envelopes.npy` + `/sonar_pattern.npy`. Docs (`README.md`, `AGENTS.md`) updated to the new paths.
+  - **Repo cleanup**: deleted `synthetic_data.py` (deprecated) and both `*.ioc.bak` backups; moved `TofOld/`, `Test_Random.py`, `Test_Corelate.py`, `Test_Dis2.0.py` to `archive/`; untracked `sonar_pattern.npy` (regenerated at runtime). `.gitignore` now uses generic `**/Debug/` + build-artifact patterns, ignores `/envelopes.npy` + `/sonar_pattern.npy`, and standard LaTeX output files. Docs (`README.md`, `AGENTS.md`) updated to the new paths.
 - Done (2026-12-27):
   - **Acquisition**: `test_distance_arthur_tof.py` — real speaker/mic sonar chain + ToF serial read (`/dev/ttyACM0`, 115200 baud). Saves one `.npy` per run: structured array, one row per tour (30-chirp frame), `envelope (55057,) float32` + `true_distance float64` (mm, fresh value only).
   - **Real data**: `trainingdata/envelopes_baseline.npy` (~32 MB) and `trainingdata/envelopes_poney.npy` (~27 MB), committed. Root-level duplicate copies were removed (identical files).
