@@ -1,6 +1,7 @@
 # ml_state.md — physical training set + NN (branch `ml`)
 
 - Branch: `ml` (from `main`). Latest work: physical dataset + MLP training + real-time demo.
+- Done (2026-12-28): added `test_distance_arthur_inclusive.py` with signed network radial velocity between consecutive tours; replay velocity requires an explicitly assumed interval. Created and froze a working `.venv` dependency set; live audio remains unverified.
 - Done (2026-12-27, branch `exam`):
   - **Repo cleanup**: deleted `synthetic_data.py` (deprecated) and both `*.ioc.bak` backups; moved `TofOld/`, `Test_Random.py`, `Test_Corelate.py`, `Test_Dis2.0.py` to `archive/`; untracked `sonar_pattern.npy` (regenerated at runtime). `.gitignore` now uses generic `**/Debug/` + build-artifact patterns, ignores `/envelopes.npy` + `/sonar_pattern.npy`, and standard LaTeX output files. Docs (`README.md`, `AGENTS.md`) updated to the new paths.
 - Done (2026-12-27):
@@ -12,7 +13,6 @@
   - Hygiene: `.gitignore` ignores all `**/Debug/` build output (files kept on disk). `requirements.txt` updated (+ scikit-learn, joblib, pyserial).
   - Docs: `README.md`, `AGENTS.md` rewritten to match reality.
 - Not done / next:
-  - `.venv/` does not exist yet on this machine — create it before running any script (`python3 -m venv .venv && .venv/bin/pip install -r requirements.txt`).
   - `Tof/` firmware still has known limitations (central zones, time-based output, no timestamp) — fix before collecting a bigger real dataset.
   - ~~`synthetic_data.py` deprecated~~ — deleted 2026-12-27. ~~`.ioc.bak` backups~~ — deleted 2026-12-27.
   - Motion tracking / gesture recognition not started.
