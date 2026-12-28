@@ -16,6 +16,7 @@ number_of_sweeps = 30
 blind_zone = int(0.0012 * fs)   # 1.2 ms (~20 cm min distance)
 max_range = int(max_range_time * fs)
 stm = serial.Serial('/dev/ttyACM0', 115200, timeout=1)   # serial port for the ranging (timeout avoids blocking forever)
+filename = 'recorded_envelopes'
 
 
 # 1. Frame creation: chirp plus silence
@@ -66,7 +67,6 @@ plt.show(block=False)
 
 try:
     while True: # Looping to do dynamic distance finding, endless by design
-
         # 2. Emission and recording
         print("MEASUREMENT")
         myrecording = sd.playrec(x_signal, samplerate=fs, channels=1, dtype='float32',blocking=True)
@@ -115,19 +115,6 @@ try:
                     if idx_direct == p0:
                         echo_indices.append(idx_echo1)
                     print(f"Direct Peak @ {idx_direct/fs*1000:.1f} ms -> Echo 1 @ {idx_echo1/fs*1000:.1f} ms | Distance 1 : {dist_cm1:.2f} cm | Echo 2 not found/not significative enough")
-                case 2:
-                    # Two first echos in the blind zone
-                    idx_echo1 = search_start + echo_peaks[0]
-                    idx_echo2 = search_start + echo_peaks[1]
-                    delta_t1 = (idx_echo1 - idx_direct) / fs
-                    delta_t2 = (idx_echo2 - idx_direct) / fs
-                    dist_cm1 = (c * delta_t1 / 2.0) * 100.0
-                    dist_cm2 = (c * delta_t2 / 2.0) * 100.0
-                    distances.append(dist_cm1)
-                    if idx_direct == p0:
-                        echo_indices.append(idx_echo1)
-                        echo_indices.append(idx_echo2)
-                    print(f"Direct Peak @ {idx_direct/fs*1000:.1f} ms -> Echo 1 @ {idx_echo1/fs*1000:.1f} ms | Distance 1 : {dist_cm1:.2f} cm | Echo 2 @ {idx_echo2/fs*1000:.1f} ms | Distance 2 : {dist_cm2:.2f} cm")
                 case 0:
                     print(f"No echos found")
                 case _:
@@ -180,8 +167,8 @@ stm.close()
 
 if records:
     data = np.array(records, dtype=rx_dtype)
-    np.save('envelopes.npy', data)
-    print(f"Saved {len(data)} measurements to envelopes.npy")
+    np.save(filename, data)
+    print(f"Saved {len(data)} measurements to file")
 else:
     print("No valid measurements to save.")
 

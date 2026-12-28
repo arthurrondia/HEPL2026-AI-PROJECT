@@ -81,19 +81,6 @@ try:
                     if idx_direct == p0:
                         echo_indices.append(idx_echo1)
                     print(f"Direct Peak @ {idx_direct/fs*1000:.1f} ms -> Echo 1 @ {idx_echo1/fs*1000:.1f} ms | Distance 1 : {dist_cm1:.2f} cm | Echo 2 not found/not significative enough")
-                case 2:
-                    # Two first echos in the blind zone
-                    idx_echo1 = search_start + echo_peaks[0]
-                    idx_echo2 = search_start + echo_peaks[1]
-                    delta_t1 = (idx_echo1 - idx_direct) / fs
-                    delta_t2 = (idx_echo2 - idx_direct) / fs
-                    dist_cm1 = (c * delta_t1 / 2.0) * 100.0
-                    dist_cm2 = (c * delta_t2 / 2.0) * 100.0
-                    distances.append(dist_cm1)
-                    if idx_direct == p0:
-                        echo_indices.append(idx_echo1)
-                        echo_indices.append(idx_echo2)
-                    print(f"Direct Peak @ {idx_direct/fs*1000:.1f} ms -> Echo 1 @ {idx_echo1/fs*1000:.1f} ms | Distance 1 : {dist_cm1:.2f} cm | Echo 2 @ {idx_echo2/fs*1000:.1f} ms | Distance 2 : {dist_cm2:.2f} cm")
                 case 0:
                     print(f"No echos found")
                 case _:

@@ -38,7 +38,7 @@ f0, f1 = 16500, 21500
 chirp_duration = 0.008
 max_range_time = 0.0295
 silence_duration = max_range_time + 0.001
-number_of_sweeps = 30
+number_of_sweeps = 7
 HISTORY = 60                     # nb de tours affichés dans la courbe distance / temps
 
 t_chirp = np.arange(int(chirp_duration * fs)) / fs
